@@ -1,6 +1,8 @@
 # pqluks
 
-PQC-protected LUKS2 keyslot passphrase, cryptsetup-compatible.
+**v0.1.1** — PQC-protected LUKS2 keyslot passphrase, cryptsetup-compatible.
+
+Prebuilt binary: [Releases](https://github.com/oxitun/pqluks/releases) (`pqluks-v0.1.1-linux-x86_64.tar.gz`)
 
 `pqluks` wraps a dedicated LUKS2 keyslot passphrase with a hybrid
 post-quantum construction and stores it as a custom LUKS2 token. Disk
