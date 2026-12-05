@@ -60,6 +60,49 @@ Note: a freshly created LUKS2 volume has no filesystem inside — run
 mount fails and desktop file managers report a missing
 `org.freedesktop.UDisks2.Filesystem` interface.
 
+## Complete workflow (image file, validated on Debian 13)
+
+```sh
+IMG=~/vaults/myvault.img
+NAME=myvault
+MNT=~/mnt/myvault
+PQLUKS=./target/release/pqluks   # or the extracted release binary
+
+# create + enroll + filesystem + first open, end to end
+truncate -s 500M "$IMG" && \
+sudo cryptsetup luksFormat --type luks2 "$IMG" && \
+sudo env HOME="$HOME" "$PQLUKS" enroll "$IMG" && \
+sudo cryptsetup open "$IMG" "$NAME" && \
+sudo mkfs.ext4 -E root_owner="$UID:$GID" "/dev/mapper/$NAME" && \
+sudo cryptsetup close "$NAME" && \
+mkdir -p "$MNT" && \
+sudo env HOME="$HOME" "$PQLUKS" unlock "$IMG" "$NAME" && \
+sudo mount "/dev/mapper/$NAME" "$MNT" && \
+sudo chown "$USER:$USER" "$MNT"
+
+# daily use
+sudo env HOME="$HOME" "$PQLUKS" unlock "$IMG" "$NAME"
+sudo mount "/dev/mapper/$NAME" "$MNT"
+
+# close
+sudo umount "$MNT" && sudo cryptsetup close "$NAME"
+
+# verify
+cryptsetup status "$NAME"
+"$PQLUKS" status "$IMG"
+```
+
+Notes:
+
+- `sudo env HOME="$HOME"` is required so `pqluks` finds the identity
+  under `~/.local/share/luks-pqc/` instead of `/root`.
+- `enroll` asks for an existing LUKS passphrase plus the identity
+  passphrase; `unlock` asks only for the identity passphrase.
+- The `chown` target is the **mountpoint**, not `/dev/mapper/...` —
+  chowning the device node does not change filesystem ownership.
+- `mkfs.ext4 -E root_owner` makes the vault usable by your user without
+  sudo; the trailing `chown` is a harmless extra check.
+
 ## Platform support
 
 Builds on Linux, macOS and Windows. `keygen`, `status` and
