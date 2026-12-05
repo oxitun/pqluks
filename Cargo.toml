@@ -1,6 +1,6 @@
 [package]
 name = "pqluks"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 description = "PQC keyslot passphrase wrapping (X25519 + ML-KEM-768, ML-DSA-65) as a LUKS2 token, cryptsetup-compatible"
 license = "Apache-2.0 OR MIT"
