@@ -49,8 +49,14 @@ pqluks unlock /dev/sdX myvolume
 pqluks unlock ~/vaults/myvault.img myvolume
 
 # or just recover the passphrase
-pqluks unlock /dev/sdX myvolume --print-key | cryptsetup open --type luks2 --key-file - /dev/sdX myvolume
+pqluks unlock /dev/sdX myvolume --print-key | sudo cryptsetup open --type luks2 --key-file - /dev/sdX myvolume
 ```
+
+Device access requires root: prefix commands that touch `/dev/...` with
+`sudo env HOME="$HOME"` so `pqluks` still finds the identity under your
+home directory (plain `sudo` points HOME at `/root`). For image files
+you own, `sudo` may be omitted for `enroll`/`status`, but `unlock`
+still needs it because it calls `cryptsetup open`.
 
 Keep a normal passphrase keyslot on the volume as recovery: losing the
 identity file means losing the PQC keyslot.
@@ -88,7 +94,7 @@ sudo mount "/dev/mapper/$NAME" "$MNT"
 sudo umount "$MNT" && sudo cryptsetup close "$NAME"
 
 # verify
-cryptsetup status "$NAME"
+sudo cryptsetup status "$NAME"
 "$PQLUKS" status "$IMG"
 ```
 
