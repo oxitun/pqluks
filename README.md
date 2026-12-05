@@ -26,6 +26,9 @@ cryptsetup are required to open volumes enrolled by this tool.
 
 ## Usage
 
+`DEVICE` can be a block device (`/dev/sdX`) or a LUKS2 image file —
+`enroll`, `status` and `unlock` all accept regular files.
+
 ```sh
 cargo build --release
 
@@ -33,13 +36,17 @@ cargo build --release
 pqluks keygen
 
 # enroll on an existing LUKS2 volume (adds keyslot + token)
+# prompts for an existing credential on the tty, or use --auth-key-file
+pqluks enroll /dev/sdX
 pqluks enroll /dev/sdX --auth-key-file /path/to/existing/passphrase
 
 # inspect
 pqluks status /dev/sdX
+pqluks status ~/vaults/myvault.img
 
 # unlock (wraps cryptsetup open; passphrase goes via tmpfs keyfile)
 pqluks unlock /dev/sdX myvolume
+pqluks unlock ~/vaults/myvault.img myvolume
 
 # or just recover the passphrase
 pqluks unlock /dev/sdX myvolume --print-key | cryptsetup open --type luks2 --key-file - /dev/sdX myvolume
@@ -47,6 +54,11 @@ pqluks unlock /dev/sdX myvolume --print-key | cryptsetup open --type luks2 --key
 
 Keep a normal passphrase keyslot on the volume as recovery: losing the
 identity file means losing the PQC keyslot.
+
+Note: a freshly created LUKS2 volume has no filesystem inside — run
+`mkfs` on the unlocked mapper before the first `mount`, otherwise the
+mount fails and desktop file managers report a missing
+`org.freedesktop.UDisks2.Filesystem` interface.
 
 ## Platform support
 
