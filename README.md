@@ -9,9 +9,9 @@ post-quantum construction and stores it as a custom LUKS2 token. Disk
 encryption itself stays with cryptsetup/dm-crypt — no changes to
 cryptsetup are required to open volumes enrolled by this tool.
 
-**No compilation needed** — use the prebuilt binary from
-[Releases](https://github.com/oxitun/pqluks/releases). The only system
-dependency on Linux is `cryptsetup`.
+**No compilation needed** — the binary is self-contained (no Rust or
+build tools required). The only system dependency on Linux is
+`cryptsetup`.
 
 ## Algorithms
 
@@ -28,10 +28,9 @@ dependency on Linux is `cryptsetup`.
   (`~/.local/share/luks-pqc/identity.pqc.json`, mode 0600). The ML-DSA-65
   signing seed lives in a separate file intended to be kept off-host.
 
-## Install cryptsetup (Linux only)
+## Install
 
-`pqluks` itself is a self-contained binary — no Rust or build tools
-required. You only need `cryptsetup` from your distro:
+### cryptsetup (Linux only)
 
 ```sh
 # Debian / Ubuntu / Mint / Pop!_OS
@@ -46,15 +45,17 @@ sudo pacman -S --needed cryptsetup
 # openSUSE / SUSE
 sudo zypper install cryptsetup
 
-# Void / Alpine / others
-# cryptsetup is in the main repos of virtually every distro:
-#   apk add cryptsetup   (Alpine)
-#   xbps-install -S cryptsetup   (Void)
+# Alpine / Void
+sudo apk add cryptsetup          # Alpine
+sudo xbps-install -S cryptsetup  # Void
 ```
 
-On non-Linux platforms (macOS, Windows) no system package is needed for
-`keygen`, `status` and `unlock --print-key` — they only touch the image
-file. Opening the volume still requires Linux/cryptsetup.
+### pqluks binary
+
+Download the tarball for your platform from
+[Releases](https://github.com/oxitun/pqluks/releases) and extract it, or
+build from source with `cargo build --release`. On non-Linux platforms
+(macOS, Windows) no system package is needed.
 
 ## Usage
 
@@ -62,8 +63,6 @@ file. Opening the volume still requires Linux/cryptsetup.
 `enroll`, `status` and `unlock` all accept regular files.
 
 ```sh
-cargo build --release
-
 # one-time setup
 pqluks keygen
 
@@ -84,18 +83,18 @@ pqluks unlock ~/vaults/myvault.img myvolume
 pqluks unlock /dev/sdX myvolume --print-key | sudo cryptsetup open --type luks2 --key-file - /dev/sdX myvolume
 ```
 
-Device access requires root: prefix commands that touch `/dev/...` with
+**Privileges:** commands that touch `/dev/...` need root — prefix with
 `sudo env HOME="$HOME"` so `pqluks` still finds the identity under your
 home directory (plain `sudo` points HOME at `/root`). For image files
 you own, `sudo` may be omitted for `enroll`/`status`, but `unlock`
 still needs it because it calls `cryptsetup open`.
 
-Keep a normal passphrase keyslot on the volume as recovery: losing the
-identity file means losing the PQC keyslot.
+**Recovery:** keep a normal passphrase keyslot on the volume — losing
+the identity file means losing the PQC keyslot.
 
-Note: a freshly created LUKS2 volume has no filesystem inside — run
-`mkfs` on the unlocked mapper before the first `mount`, otherwise the
-mount fails and desktop file managers report a missing
+**First mount:** a freshly created LUKS2 volume has no filesystem inside
+— run `mkfs` on the unlocked mapper before the first `mount`, otherwise
+the mount fails and desktop file managers report a missing
 `org.freedesktop.UDisks2.Filesystem` interface.
 
 ## Complete workflow (image file, validated on Debian 13)
@@ -132,8 +131,6 @@ sudo cryptsetup status "$NAME"
 
 Notes:
 
-- `sudo env HOME="$HOME"` is required so `pqluks` finds the identity
-  under `~/.local/share/luks-pqc/` instead of `/root`.
 - `enroll` asks for an existing LUKS passphrase plus the identity
   passphrase; `unlock` asks only for the identity passphrase.
 - The `chown` target is the **mountpoint**, not `/dev/mapper/...` —
@@ -148,8 +145,7 @@ Builds on Linux, macOS and Windows. `keygen`, `status` and
 image file). `enroll` and device `unlock` require Linux with
 `cryptsetup`/dm-crypt, since LUKS2 volumes can only be opened there —
 on other platforms use `--print-key` and open the volume elsewhere.
-The binary is self-contained (no Rust needed to run it). LUKS2 header
-layout follows cryptsetup 2.7.x on-disk format.
+LUKS2 header layout follows cryptsetup 2.7.x on-disk format.
 
 ## Limitations (PoC)
 
