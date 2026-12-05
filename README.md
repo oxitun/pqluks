@@ -92,7 +92,7 @@ sudo env HOME="$HOME" "$PQLUKS" unlock "$IMG" "$NAME"
 sudo mount "/dev/mapper/$NAME" "$MNT"
 
 # close
-cd "$HOME" && sudo umount "$MNT" && sudo cryptsetup close "$NAME"
+cd "$HOME" && pkill kioworker 2>/dev/null; sudo umount "$MNT" && sudo cryptsetup close "$NAME"
 
 # verify
 sudo cryptsetup status "$NAME"
@@ -108,7 +108,9 @@ Notes:
 - `mkfs.ext4 -E root_owner` makes the vault usable by your user without
   sudo; the trailing `chown` is a harmless extra check.
 - `cd "$HOME"` before `umount` matters: a shell sitting inside the
-  mountpoint makes the unmount fail with "target is busy".
+  mountpoint makes the unmount fail with "target is busy". The
+  `pkill kioworker` handles KDE/Dolphin's thumbnailer holding files
+  open inside the vault (harmless on non-KDE systems).
 
 ## Quick start
 
@@ -128,7 +130,7 @@ sudo mount "/dev/mapper/$NAME" "$MNT"
 # use: files inside $MNT are encrypted at rest
 
 # close
-cd "$HOME" && sudo umount "$MNT" && sudo cryptsetup close "$NAME"
+cd "$HOME" && pkill kioworker 2>/dev/null; sudo umount "$MNT" && sudo cryptsetup close "$NAME"
 ```
 
 ## Build from source
