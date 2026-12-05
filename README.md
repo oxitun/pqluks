@@ -53,9 +53,47 @@ sudo xbps-install -S cryptsetup  # Void
 ### pqluks binary
 
 Download the tarball for your platform from
-[Releases](https://github.com/oxitun/pqluks/releases) and extract it, or
-build from source with `cargo build --release`. On non-Linux platforms
-(macOS, Windows) no system package is needed.
+[Releases](https://github.com/oxitun/pqluks/releases) and extract it.
+On non-Linux platforms (macOS, Windows) no system package is needed.
+To compile it yourself, see [Build from source](#build-from-source).
+
+## Build from source
+
+Requires the [Rust toolchain](https://rustup.rs) (`cargo`). Works on
+Linux, macOS and Windows — all dependencies are pure Rust, no system
+libraries needed:
+
+```sh
+git clone https://github.com/oxitun/pqluks.git
+cd pqluks
+cargo build --release
+# binary: target/release/pqluks
+```
+
+## Quick start
+
+Daily open/close of an existing vault (image file example):
+
+```sh
+IMG=~/vaults/myvault.img
+NAME=myvault
+MNT=~/mnt/myvault
+PQLUKS=./target/release/pqluks   # or the extracted release binary
+
+# open (asks for the identity passphrase)
+mkdir -p "$MNT"
+sudo env HOME="$HOME" "$PQLUKS" unlock "$IMG" "$NAME"
+sudo mount "/dev/mapper/$NAME" "$MNT"
+
+# use: files inside $MNT are encrypted at rest
+
+# close
+sudo umount "$MNT" && sudo cryptsetup close "$NAME"
+```
+
+For first-time creation see
+[Complete workflow](#complete-workflow-image-file-validated-on-debian-13);
+for all subcommands see [Usage](#usage).
 
 ## Complete workflow (image file, validated on Debian 13)
 
