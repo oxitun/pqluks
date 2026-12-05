@@ -1,0 +1,54 @@
+# pqluks
+
+PQC-protected LUKS2 keyslot passphrase, cryptsetup-compatible.
+
+`pqluks` wraps a dedicated LUKS2 keyslot passphrase with a hybrid
+post-quantum construction and stores it as a custom LUKS2 token. Disk
+encryption itself stays with cryptsetup/dm-crypt — no changes to
+cryptsetup are required to open volumes enrolled by this tool.
+
+## Algorithms
+
+- Key encapsulation: X25519 (ephemeral ECDH) + ML-KEM-768 (FIPS 203),
+  shared secrets combined with HKDF-SHA256 whose salt binds the full
+  transcript (format version, algorithm IDs, ephemeral public key,
+  ML-KEM ciphertext).
+- Symmetric wrap: AES-256-GCM.
+- Token signature: ML-DSA-65 (FIPS 204) over the canonical token
+  payload; the verifying key is pinned on unlock machines
+  (`~/.config/luks-pqc/vk.json`), so a disk-only attacker cannot forge
+  tokens.
+- Identity at rest: Argon2id -> AES-256-GCM
+  (`~/.local/share/luks-pqc/identity.pqc.json`, mode 0600). The ML-DSA-65
+  signing seed lives in a separate file intended to be kept off-host.
+
+## Usage
+
+```sh
+cargo build --release
+
+# one-time setup
+pqluks keygen
+
+# enroll on an existing LUKS2 volume (adds keyslot + token)
+pqluks enroll /dev/sdX --auth-key-file /path/to/existing/passphrase
+
+# inspect
+pqluks status /dev/sdX
+
+# unlock (wraps cryptsetup open; passphrase goes via tmpfs keyfile)
+pqluks unlock /dev/sdX myvolume
+
+# or just recover the passphrase
+pqluks unlock /dev/sdX myvolume --print-key | cryptsetup open --type luks2 --key-file - /dev/sdX myvolume
+```
+
+Keep a normal passphrase keyslot on the volume as recovery: losing the
+identity file means losing the PQC keyslot.
+
+## Limitations (PoC)
+
+- systemd-cryptsetup does not know the custom `luks-pqc` token type;
+  unlock is manual or requires an initramfs hook.
+- Decapsulation secrets are software keys; a TPM2/FIDO2 backend is
+  future work.
