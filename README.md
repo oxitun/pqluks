@@ -9,6 +9,10 @@ post-quantum construction and stores it as a custom LUKS2 token. Disk
 encryption itself stays with cryptsetup/dm-crypt — no changes to
 cryptsetup are required to open volumes enrolled by this tool.
 
+**No compilation needed** — use the prebuilt binary from
+[Releases](https://github.com/oxitun/pqluks/releases). The only system
+dependency on Linux is `cryptsetup`.
+
 ## Algorithms
 
 - Key encapsulation: X25519 (ephemeral ECDH) + ML-KEM-768 (FIPS 203),
@@ -23,6 +27,34 @@ cryptsetup are required to open volumes enrolled by this tool.
 - Identity at rest: Argon2id -> AES-256-GCM
   (`~/.local/share/luks-pqc/identity.pqc.json`, mode 0600). The ML-DSA-65
   signing seed lives in a separate file intended to be kept off-host.
+
+## Install cryptsetup (Linux only)
+
+`pqluks` itself is a self-contained binary — no Rust or build tools
+required. You only need `cryptsetup` from your distro:
+
+```sh
+# Debian / Ubuntu / Mint / Pop!_OS
+sudo apt update && sudo apt install -y cryptsetup
+
+# Fedora / RHEL / CentOS Stream / Rocky / AlmaLinux
+sudo dnf install -y cryptsetup
+
+# Arch Linux / Manjaro / EndeavourOS
+sudo pacman -S --needed cryptsetup
+
+# openSUSE / SUSE
+sudo zypper install cryptsetup
+
+# Void / Alpine / others
+# cryptsetup is in the main repos of virtually every distro:
+#   apk add cryptsetup   (Alpine)
+#   xbps-install -S cryptsetup   (Void)
+```
+
+On non-Linux platforms (macOS, Windows) no system package is needed for
+`keygen`, `status` and `unlock --print-key` — they only touch the image
+file. Opening the volume still requires Linux/cryptsetup.
 
 ## Usage
 
