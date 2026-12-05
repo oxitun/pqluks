@@ -57,46 +57,6 @@ Download the tarball for your platform from
 build from source with `cargo build --release`. On non-Linux platforms
 (macOS, Windows) no system package is needed.
 
-## Usage
-
-`DEVICE` can be a block device (`/dev/sdX`) or a LUKS2 image file —
-`enroll`, `status` and `unlock` all accept regular files.
-
-```sh
-# one-time setup
-pqluks keygen
-
-# enroll on an existing LUKS2 volume (adds keyslot + token)
-# prompts for an existing credential on the tty, or use --auth-key-file
-pqluks enroll /dev/sdX
-pqluks enroll /dev/sdX --auth-key-file /path/to/existing/passphrase
-
-# inspect
-pqluks status /dev/sdX
-pqluks status ~/vaults/myvault.img
-
-# unlock (wraps cryptsetup open; passphrase goes via tmpfs keyfile)
-pqluks unlock /dev/sdX myvolume
-pqluks unlock ~/vaults/myvault.img myvolume
-
-# or just recover the passphrase
-pqluks unlock /dev/sdX myvolume --print-key | sudo cryptsetup open --type luks2 --key-file - /dev/sdX myvolume
-```
-
-**Privileges:** commands that touch `/dev/...` need root — prefix with
-`sudo env HOME="$HOME"` so `pqluks` still finds the identity under your
-home directory (plain `sudo` points HOME at `/root`). For image files
-you own, `sudo` may be omitted for `enroll`/`status`, but `unlock`
-still needs it because it calls `cryptsetup open`.
-
-**Recovery:** keep a normal passphrase keyslot on the volume — losing
-the identity file means losing the PQC keyslot.
-
-**First mount:** a freshly created LUKS2 volume has no filesystem inside
-— run `mkfs` on the unlocked mapper before the first `mount`, otherwise
-the mount fails and desktop file managers report a missing
-`org.freedesktop.UDisks2.Filesystem` interface.
-
 ## Complete workflow (image file, validated on Debian 13)
 
 ```sh
@@ -137,6 +97,46 @@ Notes:
   chowning the device node does not change filesystem ownership.
 - `mkfs.ext4 -E root_owner` makes the vault usable by your user without
   sudo; the trailing `chown` is a harmless extra check.
+
+## Usage
+
+`DEVICE` can be a block device (`/dev/sdX`) or a LUKS2 image file —
+`enroll`, `status` and `unlock` all accept regular files.
+
+```sh
+# one-time setup
+pqluks keygen
+
+# enroll on an existing LUKS2 volume (adds keyslot + token)
+# prompts for an existing credential on the tty, or use --auth-key-file
+pqluks enroll /dev/sdX
+pqluks enroll /dev/sdX --auth-key-file /path/to/existing/passphrase
+
+# inspect
+pqluks status /dev/sdX
+pqluks status ~/vaults/myvault.img
+
+# unlock (wraps cryptsetup open; passphrase goes via tmpfs keyfile)
+pqluks unlock /dev/sdX myvolume
+pqluks unlock ~/vaults/myvault.img myvolume
+
+# or just recover the passphrase
+pqluks unlock /dev/sdX myvolume --print-key | sudo cryptsetup open --type luks2 --key-file - /dev/sdX myvolume
+```
+
+**Privileges:** commands that touch `/dev/...` need root — prefix with
+`sudo env HOME="$HOME"` so `pqluks` still finds the identity under your
+home directory (plain `sudo` points HOME at `/root`). For image files
+you own, `sudo` may be omitted for `enroll`/`status`, but `unlock`
+still needs it because it calls `cryptsetup open`.
+
+**Recovery:** keep a normal passphrase keyslot on the volume — losing
+the identity file means losing the PQC keyslot.
+
+**First mount:** a freshly created LUKS2 volume has no filesystem inside
+— run `mkfs` on the unlocked mapper before the first `mount`, otherwise
+the mount fails and desktop file managers report a missing
+`org.freedesktop.UDisks2.Filesystem` interface.
 
 ## Platform support
 
