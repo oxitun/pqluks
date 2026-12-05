@@ -46,6 +46,12 @@ pqluks unlock /dev/sdX myvolume --print-key | cryptsetup open --type luks2 --key
 Keep a normal passphrase keyslot on the volume as recovery: losing the
 identity file means losing the PQC keyslot.
 
+## Platform support
+
+Linux only (tested on Debian 13). Requires `cryptsetup` at runtime;
+the binary is self-contained (no Rust needed to run). LUKS2 header
+layout follows cryptsetup 2.7.x on-disk format.
+
 ## Limitations (PoC)
 
 - systemd-cryptsetup does not know the custom `luks-pqc` token type;
