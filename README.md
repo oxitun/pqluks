@@ -48,8 +48,12 @@ identity file means losing the PQC keyslot.
 
 ## Platform support
 
-Linux only (tested on Debian 13). Requires `cryptsetup` at runtime;
-the binary is self-contained (no Rust needed to run). LUKS2 header
+Builds on Linux, macOS and Windows. `keygen`, `status` and
+`unlock --print-key` work on all of them (they only touch the volume
+image file). `enroll` and device `unlock` require Linux with
+`cryptsetup`/dm-crypt, since LUKS2 volumes can only be opened there —
+on other platforms use `--print-key` and open the volume elsewhere.
+The binary is self-contained (no Rust needed to run it). LUKS2 header
 layout follows cryptsetup 2.7.x on-disk format.
 
 ## Limitations (PoC)

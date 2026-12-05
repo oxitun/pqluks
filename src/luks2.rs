@@ -12,8 +12,53 @@ use anyhow::{Context, Result, bail};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::fs::{File, OpenOptions};
-use std::os::unix::fs::FileExt;
+use std::io;
 use std::path::Path;
+
+#[cfg(unix)]
+use std::os::unix::fs::FileExt as _;
+#[cfg(windows)]
+use std::os::windows::fs::FileExt as _;
+
+/// Positional read that works on Unix and Windows.
+fn read_exact_at(file: &File, buf: &mut [u8], offset: u64) -> io::Result<()> {
+    #[cfg(unix)]
+    {
+        file.read_exact_at(buf, offset)
+    }
+    #[cfg(windows)]
+    {
+        let mut done = 0usize;
+        while done < buf.len() {
+            let n = file.seek_read(&mut buf[done..], offset + done as u64)?;
+            if n == 0 {
+                return Err(io::Error::new(io::ErrorKind::UnexpectedEof, "short read"));
+            }
+            done += n;
+        }
+        Ok(())
+    }
+}
+
+/// Positional write that works on Unix and Windows.
+fn write_all_at(file: &File, buf: &[u8], offset: u64) -> io::Result<()> {
+    #[cfg(unix)]
+    {
+        file.write_all_at(buf, offset)
+    }
+    #[cfg(windows)]
+    {
+        let mut done = 0usize;
+        while done < buf.len() {
+            let n = file.seek_write(&buf[done..], offset + done as u64)?;
+            if n == 0 {
+                return Err(io::Error::new(io::ErrorKind::WriteZero, "short write"));
+            }
+            done += n;
+        }
+        Ok(())
+    }
+}
 
 const BIN_LEN: u64 = 4096;
 const CSUM_OFF: usize = 448;
@@ -43,7 +88,7 @@ impl Luks2 {
             .open(path)
             .with_context(|| format!("opening {}", path.display()))?;
         let mut bin = [0u8; BIN_LEN as usize];
-        file.read_exact_at(&mut bin, 0).context("reading primary header")?;
+        read_exact_at(&file, &mut bin, 0).context("reading primary header")?;
         if &bin[0..6] != PRIMARY_MAGIC {
             bail!("not a LUKS2 device (bad primary magic)");
         }
@@ -60,8 +105,7 @@ impl Luks2 {
 
     fn read_header_at(&self, offset: u64) -> Result<HeaderView> {
         let mut bin = [0u8; BIN_LEN as usize];
-        self.file
-            .read_exact_at(&mut bin, offset)
+        read_exact_at(&self.file, &mut bin, offset)
             .with_context(|| format!("reading header at {offset}"))?;
         let magic = &bin[0..6];
         if magic != PRIMARY_MAGIC && magic != SECONDARY_MAGIC {
@@ -70,8 +114,7 @@ impl Luks2 {
         let seqid = u64::from_be_bytes(bin[SEQID_OFF..SEQID_OFF + 8].try_into().unwrap());
         let json_len = (self.hdr_size - BIN_LEN) as usize;
         let mut json_area = vec![0u8; json_len];
-        self.file
-            .read_exact_at(&mut json_area, offset + BIN_LEN)
+        read_exact_at(&self.file, &mut json_area, offset + BIN_LEN)
             .context("reading JSON area")?;
         let json_text_len = json_area
             .iter()
@@ -147,11 +190,9 @@ impl Luks2 {
             let sum = Self::checksum(&view.bin, &json_area);
             view.bin[CSUM_OFF..CSUM_OFF + 32].copy_from_slice(&sum);
 
-            self.file
-                .write_all_at(&view.bin, offset)
+            write_all_at(&self.file, &view.bin, offset)
                 .context("writing binary header")?;
-            self.file
-                .write_all_at(&json_area, offset + BIN_LEN)
+            write_all_at(&self.file, &json_area, offset + BIN_LEN)
                 .context("writing JSON area")?;
         }
         Ok(())

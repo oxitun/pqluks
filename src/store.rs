@@ -91,13 +91,16 @@ fn ensure_dir(path: &Path) -> Result<()> {
 }
 
 fn write_private(path: &Path, data: &str) -> Result<()> {
-    use std::os::unix::fs::PermissionsExt;
     if let Some(parent) = path.parent() {
         ensure_dir(parent)?;
     }
     std::fs::write(path, data).with_context(|| format!("writing {}", path.display()))?;
-    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))
-        .with_context(|| format!("chmod 600 {}", path.display()))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))
+            .with_context(|| format!("chmod 600 {}", path.display()))?;
+    }
     Ok(())
 }
 

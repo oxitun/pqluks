@@ -120,6 +120,17 @@ struct EnrollArgs {
 }
 
 fn cmd_enroll(args: EnrollArgs) -> Result<()> {
+    #[cfg(target_os = "linux")]
+    return enroll_linux(args);
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = args;
+        bail!("enroll requires Linux (cryptsetup luksAddKey)")
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn enroll_linux(args: EnrollArgs) -> Result<()> {
     let EnrollArgs { device, identity, sign_seed, auth_key_file, token_id, slot, passphrase_file } = args;
 
     let luks = luks2::Luks2::open(&device)?;
@@ -227,25 +238,30 @@ fn cmd_unlock(args: UnlockArgs) -> Result<()> {
         return Ok(());
     }
 
-    let kf = pqc::tmpfs_keyfile(&key)?;
-    key.zeroize();
-    let status = Command::new("cryptsetup")
-        .arg("open")
-        .arg("--type")
-        .arg("luks2")
-        .arg("--key-file")
-        .arg(kf.path())
-        .arg(&device)
-        .arg(&name)
-        .stdin(Stdio::null())
-        .status()
-        .context("running cryptsetup open")?;
-    drop(kf);
-    if !status.success() {
-        bail!("cryptsetup open failed (exit {status})");
+    #[cfg(target_os = "linux")]
+    {
+        let kf = pqc::tmpfs_keyfile(&key)?;
+        key.zeroize();
+        let status = Command::new("cryptsetup")
+            .arg("open")
+            .arg("--type")
+            .arg("luks2")
+            .arg("--key-file")
+            .arg(kf.path())
+            .arg(&device)
+            .arg(&name)
+            .stdin(Stdio::null())
+            .status()
+            .context("running cryptsetup open")?;
+        drop(kf);
+        if !status.success() {
+            bail!("cryptsetup open failed (exit {status})");
+        }
+        println!("{} unlocked as {}", device.display(), name);
+        return Ok(());
     }
-    println!("{} unlocked as {}", device.display(), name);
-    Ok(())
+    #[cfg(not(target_os = "linux"))]
+    bail!("unlock to a device requires Linux (cryptsetup/dm-crypt); use --print-key to recover the passphrase")
 }
 
 struct UnlockArgs {

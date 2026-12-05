@@ -188,18 +188,26 @@ pub fn read_stdin() -> Result<Vec<u8>> {
     Ok(buf)
 }
 
-/// Write bytes to a 0600 temp file in /dev/shm (tmpfs) for cryptsetup --key-file.
+/// Write bytes to a private temp file for cryptsetup --key-file.
+/// On Unix prefers /dev/shm (tmpfs); elsewhere uses the system temp dir.
 pub fn tmpfs_keyfile(bytes: &[u8]) -> Result<tempfile::NamedTempFile> {
-    let f = tempfile::Builder::new()
-        .prefix("luks-pqc-")
-        .tempfile_in("/dev/shm")
-        .or_else(|_| tempfile::NamedTempFile::new())?;
-    {
+    #[cfg(unix)]
+    let f = {
+        let f = tempfile::Builder::new()
+            .prefix("pqluks-")
+            .tempfile_in("/dev/shm")
+            .or_else(|_| tempfile::NamedTempFile::new())?;
         use std::os::unix::fs::PermissionsExt;
         let mut p = f.as_file().metadata()?.permissions();
         p.set_mode(0o600);
         f.as_file().set_permissions(p)?;
-    }
+        f
+    };
+    #[cfg(not(unix))]
+    let f = tempfile::Builder::new()
+        .prefix("pqluks-")
+        .tempfile()
+        .context("creating temp keyfile")?;
     let mut file = f.reopen()?;
     file.write_all(bytes)?;
     file.sync_all()?;
